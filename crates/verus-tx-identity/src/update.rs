@@ -163,10 +163,10 @@ pub struct UpdateParams<'a> {
     /// addition to that layout cannot silently shift the pointer. The
     /// stronger one is a consensus alignment: on a tokenized-control
     /// identity, `ValidateIdentityRevoke` and `ValidateIdentityRecover`
-    /// (VerusCoin `src/pbaas/identity.cpp`, `master@d1df9b7`, lines 3119 and
-    /// 3265) reserve the slot at `idIndex + 1` for the control token. Aux
-    /// after the identity would have collided with that slot on those two
-    /// spend paths.
+    /// (VerusCoin `src/pbaas/identity.cpp`, lines 3236 and 3392) reserve
+    /// the slot at `idIndex + 1` for the control token. Aux after the
+    /// identity would have collided with that slot on those two spend
+    /// paths.
     ///
     /// # The cross-field contract
     ///
@@ -191,12 +191,11 @@ pub struct UpdateParams<'a> {
     /// emitted verbatim, in the order given. Consensus rejects a malformed
     /// script at broadcast (or, worse, mines a transaction whose payload is
     /// unreadable), which is where any check here would need to re-run
-    /// anyway. What the daemon requires, transcribed from
-    /// `master@d1df9b7`:
+    /// anyway. What the daemon requires:
     ///
     /// * The evidence type must be `TYPE_IMPORT_PROOF`, not
     ///   `TYPE_NOTARY_EVIDENCE`. `PreCheckNotaryEvidence` in
-    ///   `src/pbaas/notarization.cpp:11113` rejects the latter on any
+    ///   `src/pbaas/notarization.cpp:12477` rejects the latter on any
     ///   transaction that does not reference a real notarization output. The
     ///   daemon's own `updateidentity` (`src/rpc/pbaasrpc.cpp`) uses
     ///   `TYPE_IMPORT_PROOF` for data deposits.
@@ -207,10 +206,15 @@ pub struct UpdateParams<'a> {
     ///   correct internal `md.index` values. `PreCheckNotaryEvidence`
     ///   recomputes `multiStart = outNum - md.index` and requires the vout
     ///   at `multiStart` to be a chunk whose `index == 0`.
-    /// * No aux output may be an `EVAL_IDENTITY_PRIMARY`. A second one for
-    ///   the same ID invalidates the transaction in the `CIdentity(tx, ...)`
-    ///   constructor (`src/pbaas/identity.cpp:42`); one for a different ID
-    ///   fails `PrecheckIdentityPrimary`.
+    /// * No aux output may be an `EVAL_IDENTITY_PRIMARY`. A second one
+    ///   for the same ID is rejected by `PrecheckIdentityPrimary` as
+    ///   "Duplicate identity output" (`src/pbaas/identity.cpp:2888`),
+    ///   and as a backstop at script-verify by `ValidateIdentityPrimary`
+    ///   (`src/pbaas/identity.cpp:3168`), which invalidates via the
+    ///   `CIdentity(tx, _, idID)` constructor's duplicate-match reset
+    ///   (`src/pbaas/identity.cpp:37-62`). One for a different ID fails
+    ///   `PrecheckIdentityPrimary`'s authorization rule
+    ///   (`src/pbaas/identity.cpp:3024`).
     ///
     /// # Fee accounting
     ///
@@ -218,10 +222,10 @@ pub struct UpdateParams<'a> {
     /// script's excess bytes over `SMART_OUTPUT_SIZE`. Scripts at or under
     /// that threshold contribute zero, which keeps every historical golden
     /// byte-identical. The pad covers the offline estimator's undercount
-    /// only. The daemon's `GetMinRelayFeeByOutputs` (`reserves.cpp:7896`)
+    /// only. The daemon's `GetMinRelayFeeByOutputs` (`reserves.cpp:8793`)
     /// adds further charges — per vout beyond three, per 128 bytes of
     /// content multimap, and for evidence storage bytes on a transaction
-    /// flagged `IS_EVIDENCE_STORAGE | IS_HIGH_FEE` (`reserves.cpp:3469`) —
+    /// flagged `IS_EVIDENCE_STORAGE | IS_HIGH_FEE` (`reserves.cpp:3916`) —
     /// which are not modelled here. Underpayment against that policy is
     /// soft: the free-transaction rate limiter, not a reject.
     pub additional_outputs: Vec<TxOut>,
